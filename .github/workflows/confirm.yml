@@ -1,0 +1,41 @@
+name: Confirm uploaded files
+on:
+  workflow_dispatch:
+    inputs:
+      password:
+        description: Password to encrypt uploaded files with
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: .github/scripts/package-lock.json
+
+      - run: npm ci --ignore-scripts
+        working-directory: .github/scripts
+
+      - name: Scan and publish
+        working-directory: .github/scripts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ENCRYPTION_PASSWORD: ${{ inputs.password }}
+        run: |
+          node index.ts
